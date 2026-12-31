@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>加減小農場</title>
+<meta name="description" content="中班到小一的數字加減遊戲：數一數、加一加、減一減。">
+<meta name="theme-color" content="#dff2c8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥚</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+/* 主角是「蛋盒」：一盒剛好 10 格、一排 5 格，用來看懂湊十和退位。
+   第一個數字永遠是黃色、第二個數字永遠是藍色，算式和蛋盒的顏色互相對應。 */
+:root{
+  color-scheme:light;
+  --field:#DFF2C8; --field-deep:#A9D27E; --card:#FFFFFF; --ink:#1F3D2B; --soft:#4D6B57;
+  --yolk:#FFCB3D; --yolk-deep:#D79A00; --pond:#8CCBF5; --pond-deep:#4491C4;
+  --barn:#FF9478; --barn-deep:#D05A3C; --leaf:#7FD08A; --leaf-deep:#3F9A50;
+  --plum:#CDB4F6; --plum-deep:#9273CB; --rose:#FFB0CC; --rose-deep:#D7709A;
+  --r:22px; --cell:clamp(38px,11vw,48px);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100svh;background:var(--field);color:var(--ink);
+  font:400 20px/1.4 "Huninn","PingFang TC","Microsoft JhengHei",sans-serif;
+  padding:14px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+h1,h2,p{margin:0;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0;background:none;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.app{max-width:1000px;margin:0 auto}
+section{display:flex;flex-direction:column;gap:16px}
+
+/* 首頁 */
+.hero{display:flex;align-items:center;gap:12px}
+.hero svg{width:84px;height:84px;flex:none}
+.hero div{flex:1;min-width:0}
+.hero h1{font-size:clamp(30px,8.5vw,54px);line-height:1.15}
+.hero p{color:var(--soft)}
+.round{width:60px;height:60px;border-radius:50%;background:var(--card);box-shadow:0 4px 0 var(--field-deep);font-size:28px;line-height:1;flex:none}
+.round:active{transform:translateY(3px);box-shadow:0 1px 0 var(--field-deep)}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.levels button{background:var(--card);border-radius:var(--r);box-shadow:0 5px 0 var(--field-deep);padding:12px 4px;font-size:28px;line-height:1.25}
+.levels small{display:block;font-size:17px;color:var(--soft)}
+.levels [aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:0 5px 0 #0d2316}
+.levels [aria-pressed=true] small{color:#d5ead9}
+.modes{display:grid;grid-template-columns:repeat(2,1fr);gap:16px 12px}
+.mode{background:var(--c);box-shadow:0 7px 0 var(--d);border-radius:var(--r);padding:10px 8px 8px;display:flex;flex-direction:column;align-items:center;min-width:0;transition:transform .08s,box-shadow .08s}
+.mode:active{transform:translateY(5px);box-shadow:0 2px 0 var(--d)}
+.mode i{font-style:normal;display:grid;place-items:center;height:58px;min-width:58px;padding:0 10px;background:var(--card);border-radius:14px;font-size:34px;line-height:1}
+.mode b{font-weight:400;font-size:27px;margin-top:6px}
+.mode small{font-size:17px}
+.mode span{font-size:20px;letter-spacing:2px;line-height:1.3}
+.wide{align-self:center;background:var(--card);border-radius:18px;box-shadow:0 5px 0 var(--field-deep);padding:14px 28px;font-size:23px}
+.wide:active{transform:translateY(3px);box-shadow:0 2px 0 var(--field-deep)}
+
+/* 遊戲中 */
+.bar{display:flex;align-items:center;gap:12px}
+.dots{flex:1;display:flex;gap:5px;justify-content:center;min-width:0}
+.dots i{flex:1;max-width:18px;height:22px;border-radius:50%/60% 60% 40% 40%;background:#fff8;border:2px solid var(--field-deep)}
+.dots i.now{border-color:var(--ink);background:#fff}
+.dots i.ok{background:var(--yolk);border-color:var(--yolk-deep)}
+.dots i.no{background:var(--field-deep)}
+.stage{display:flex;flex-direction:column;gap:14px}
+.ask{text-align:center;font-size:clamp(24px,6.4vw,38px);line-height:1.35;text-wrap:balance}
+.board{background:var(--card);border-radius:var(--r);padding:16px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:230px}
+.eq{display:flex;align-items:center;justify-content:center;gap:clamp(5px,2vw,14px);font-size:clamp(40px,11vw,72px);line-height:1}
+.eq b{font-weight:400;display:grid;place-items:center;min-width:1.35em;height:1.35em;padding:0 .1em;border-radius:.28em}
+.eq .a{background:var(--yolk)} .eq .b{background:var(--pond)}
+.eq .q{border:4px dashed var(--soft)}
+.eq .q.ok{border:0;background:var(--leaf);animation:pop .45s}
+.pics{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px}
+.tray{display:grid;grid-template-columns:repeat(var(--n),var(--cell));gap:4px;padding:7px;border-radius:16px;background:#E9E3D6}
+.cell{position:relative;width:var(--cell);height:var(--cell);border-radius:12px;display:grid;place-items:center;font-size:calc(var(--cell)*.66);line-height:1;background:var(--yolk)}
+.cell.b{background:var(--pond)}
+.cell.empty{background:#fff;border:3px dashed var(--pond-deep)}
+.cell.gone{background:#D3EBFC}
+.cell.gone>*{opacity:.28;animation:leave .7s .5s backwards}
+.cell.gone::after{content:"✕";position:absolute;color:var(--barn-deep);font-size:calc(var(--cell)*.7);font-weight:700;animation:show .3s .9s backwards}
+.egg{width:58%;height:76%;border-radius:50%/60% 60% 40% 40%;background:#fff;box-shadow:inset -4px -5px 0 #0001,0 0 0 2px #1f3d2b55}
+.cell u{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none;border-radius:12px;background:var(--ink);color:#fff;font-size:calc(var(--cell)*.55);opacity:1;animation:pop .3s}
+.help{background:var(--field);border-radius:16px;padding:12px 20px;font-size:21px}
+.side{display:flex;flex-direction:column;gap:12px;justify-content:center}
+.opts{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:10px}
+.opt{background:var(--card);border-radius:var(--r);box-shadow:0 7px 0 var(--field-deep);min-height:120px;font-size:clamp(42px,12vw,76px);line-height:1;min-width:0}
+.opt:active{transform:translateY(4px);box-shadow:0 3px 0 var(--field-deep)}
+.opt.ok{background:var(--leaf);box-shadow:0 7px 0 var(--leaf-deep);animation:pop .45s}
+.opt.no{opacity:.35;box-shadow:none;animation:shake .35s}
+.fb{text-align:center;font-size:26px;min-height:1.4em}
+
+/* 結果、貼紙簿 */
+.result{align-items:center;text-align:center;padding-top:8vh}
+.result .big{font-size:clamp(56px,17vw,96px);line-height:1.1}
+.result h2{font-size:40px}
+.gift{background:var(--card);border-radius:var(--r);padding:12px 28px 16px}
+.gift b{display:block;font-size:92px;line-height:1.2;font-weight:400;animation:pop .7s}
+.btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.btns .main{background:var(--yolk);box-shadow:0 5px 0 var(--yolk-deep)}
+.book{display:grid;gap:14px}
+.page{background:var(--card);border-radius:var(--r);padding:12px 14px 16px}
+.page h2{font-size:24px;margin-bottom:8px}
+.stk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stk div{text-align:center;border-radius:16px;border:3px dashed var(--field-deep);padding:6px 2px;font-size:17px;color:var(--soft)}
+.stk b{display:block;font-weight:400;font-size:52px;line-height:1.25;color:var(--field-deep)}
+.stk .got{border:3px solid var(--yolk-deep);background:#FFF3CC;color:var(--ink)}
+
+@keyframes pop{50%{transform:scale(1.14)}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes leave{from{opacity:1}40%{opacity:1;transform:translateY(-10px) scale(1.1)}}
+@keyframes show{from{opacity:0}}
+
+@media (max-width:400px){.modes{gap:14px 10px}.mode{padding:10px 6px 8px}}
+@media (min-width:700px){
+  :root{--cell:62px}
+  body{font-size:24px;padding-block:20px}
+  section{gap:22px}
+  .hero svg{width:120px;height:120px}
+  .round{width:76px;height:76px;font-size:36px}
+  .levels button{font-size:36px;padding:16px 4px}
+  .levels small{font-size:22px}
+  .modes{grid-template-columns:repeat(3,1fr);gap:22px 18px}
+  .mode{padding:22px 10px 16px}
+  .mode i{height:78px;min-width:78px;font-size:46px;border-radius:18px}
+  .mode b{font-size:36px}
+  .mode small{font-size:21px}
+  .mode span{font-size:26px}
+  .wide{font-size:28px;padding:18px 38px}
+  .board{min-height:340px;gap:24px;padding:22px}
+  .opt{min-height:180px}
+  .opts{gap:16px}
+  .fb{font-size:34px}
+  .help{font-size:26px}
+  .stk{grid-template-columns:repeat(6,1fr)}
+  .stk b{font-size:64px}
+}
+/* 橫放平板：題目在左、答案在右，一個畫面放得下 */
+@media (min-width:900px) and (orientation:landscape){
+  .stage{display:grid;grid-template-columns:3fr 2fr;gap:18px}
+  .stage .ask{grid-column:1/-1}
+  .board{min-height:min(440px,58vh)}
+  .opts{grid-template-columns:repeat(2,1fr)}
+  .opt{min-height:min(180px,22vh)}
+  #home{gap:16px}
+  .hero svg{width:92px;height:92px}
+  .mode{padding:12px 10px 8px}
+  .mode i{height:62px}
+  .opts.three{grid-template-columns:1fr}
+  .opts.three .opt{min-height:min(120px,15vh)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="home">
+    <div class="hero">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M12 52q-8 44 40 46h22q32-2 30-38-2-34-28-34-22 0-26 24-22 16-38 2z" fill="#fff"/>
+        <path d="M62 30q-4-16 8-12 2-12 11-3 11-4 7 13z" fill="#FF9478"/>
+        <path d="M103 46l14 7-14 7z" fill="#FFCB3D"/>
+        <path d="M98 63q9 8 0 13-8-5 0-13z" fill="#FF9478"/>
+        <circle cx="86" cy="46" r="5" fill="#1F3D2B"/>
+        <path d="M34 66q18 22 38 2" fill="none" stroke="#A9D27E" stroke-width="6" stroke-linecap="round"/>
+        <path d="M4 94h112l-8 20H12z" fill="#D79A00"/>
+        <path d="M6 94h108l-2 6H8z" fill="#FFCB3D"/>
+      </svg>
+      <div><h1>加減小農場</h1><p>跟母雞一起數蛋</p></div>
+      <button class="round" id="sound"></button>
+    </div>
+    <div class="levels" id="levels" role="group" aria-label="選程度"></div>
+    <div class="modes" id="modes"></div>
+    <button class="wide" id="bookBtn"></button>
+  </section>
+
+  <section id="play" hidden>
+    <div class="bar">
+      <button class="round" data-home aria-label="回首頁">🏠</button>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <button class="round" id="again" aria-label="再聽一次題目">👂</button>
+    </div>
+    <div class="stage">
+      <p class="ask" id="ask"></p>
+      <div class="board">
+        <div class="eq" id="eq"></div>
+        <div class="pics" id="pics"></div>
+        <button class="help" id="help">💡 看圖數一數</button>
+      </div>
+      <div class="side">
+        <div class="opts" id="opts"></div>
+        <p class="fb" id="fb" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="result" hidden>
+    <div class="big" id="rStars"></div>
+    <h2 id="rTitle"></h2>
+    <p id="rText"></p>
+    <div class="gift" id="gift"><p>得到新貼紙！</p><b id="giftPic"></b></div>
+    <div class="btns">
+      <button class="wide main" id="retry">再玩一次</button>
+      <button class="wide" data-home>選別的</button>
+    </div>
+  </section>
+
+  <section id="book" hidden>
+    <div class="bar">
+      <button class="round" data-home aria-label="回首頁">🏠</button>
+      <h2 class="ask" style="flex:1">貼紙簿</h2>
+    </div>
+    <p style="text-align:center">拿到 ⭐⭐⭐ 就有一張貼紙</p>
+    <div class="book" id="pages"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- 遊戲設定 ---------- */
+// 程度：max 是數字範圍，n 是一回合題數，opts 是選項數
+const LEVELS = [
+  { name: '中班', note: '5 以內', max: 5, n: 5, opts: 3 },
+  { name: '大班', note: '10 以內', max: 10, n: 8, opts: 4 },
+  { name: '小一', note: '20 以內', max: 20, n: 10, opts: 4 },
+];
+// key 會寫進存檔（<key>-<程度 0～2>），上線後不要改名；stickers 依程度排列
+const MODES = [
+  { key: 'count', name: '數一數', note: '有幾個？', ico: '123', c: 'yolk', stickers: ['🐣', '🐰', '🦊'] },
+  { key: 'add', name: '加一加', note: '合起來', ico: '＋', c: 'pond', stickers: ['🐷', '🐮', '🦄'] },
+  { key: 'sub', name: '減一減', note: '剩下幾個', ico: '−', c: 'barn', stickers: ['🐸', '🐼', '🦁'] },
+  { key: 'bond', name: '湊一湊', note: '還差幾個', ico: '3＋?', c: 'leaf', stickers: ['🐱', '🐶', '🐯'] },
+  { key: 'story', name: '故事題', note: '聽故事算數', ico: '📖', c: 'plum', stickers: ['🐢', '🐬', '🐳'] },
+  { key: 'mix', name: '加減混合', note: '看清楚符號', ico: '＋−', c: 'rose', stickers: ['🦋', '🦖', '🐉'] },
+];
+const THINGS = ['🍎', '🍓', '🥕', '🐥', '🌻', '🍊', '🐞', '🍄'];
+// 故事裡的 {a} {b} 會換成數字；念出來時 2 會念「兩」
+const STORIES = {
+  add: [
+    ['🐦', '樹上有 {a} 隻小鳥，又飛來 {b} 隻，現在有幾隻？'],
+    ['🍎', '籃子裡有 {a} 顆蘋果，再放進 {b} 顆，現在有幾顆？'],
+    ['🥚', '母雞昨天生了 {a} 顆蛋，今天又生了 {b} 顆，一共有幾顆？'],
+    ['🦆', '池塘裡有 {a} 隻鴨子，又游來 {b} 隻，現在有幾隻？'],
+    ['🌷', '花園裡開了 {a} 朵花，又開了 {b} 朵，一共有幾朵？'],
+  ],
+  sub: [
+    ['🍪', '盤子上有 {a} 塊餅乾，吃掉 {b} 塊，還剩下幾塊？'],
+    ['🐑', '草地上有 {a} 隻小羊，{b} 隻回家了，還剩下幾隻？'],
+    ['🎈', '手上有 {a} 顆氣球，飛走了 {b} 顆，還剩下幾顆？'],
+    ['🥕', '農夫有 {a} 根紅蘿蔔，送給兔子 {b} 根，還剩下幾根？'],
+    ['🚗', '停車場有 {a} 輛車，開走了 {b} 輛，還剩下幾輛？'],
+  ],
+};
+
+/* ---------- 小工具 ---------- */
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const DIGITS = '零一二三四五六七八九十';
+const cn = n => n <= 10 ? DIGITS[n] : n < 20 ? '十' + DIGITS[n - 10] : '二十';
+const cnUnit = n => n === 2 ? '兩' : cn(n);   // 後面接量詞時用
+
+/* ---------- 存檔 ---------- */
+const KEY = 'math-farm';
+function load() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 壞掉或不能讀就用預設值 */ }
+  d = d && typeof d === 'object' ? d : {};
+  const best = {}, from = d.best && typeof d.best === 'object' ? d.best : {};
+  for (const m of MODES) LEVELS.forEach((_, i) => {
+    const v = from[m.key + '-' + i];
+    if (v === 1 || v === 2 || v === 3) best[m.key + '-' + i] = v;
+  });
+  return { level: [0, 1, 2].includes(d.level) ? d.level : 0, sound: d.sound !== false, best };
+}
+let data = load();
+// 先重讀再改，避免蓋掉另一個分頁的進度
+function change(fn) {
+  const now = load();
+  // 讀不到存檔時（例如無痕模式），保留這次開著時的進度
+  for (const k in data.best) now.best[k] = Math.max(now.best[k] || 0, data.best[k]);
+  now.level = data.level; now.sound = data.sound;
+  fn(now);
+  data = now;
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 存不了也能繼續玩 */ }
+}
+
+/* ---------- 聲音 ---------- */
+const synth = window.speechSynthesis;
+let voice = null, ac = null;
+function findVoice() {
+  const all = synth.getVoices().filter(v => /^zh|cmn/i.test(v.lang) && !/HK|yue/i.test(v.lang));
+  voice = all.find(v => /TW|Hant/i.test(v.lang)) || all[0] || null;
+}
+if (synth) { findVoice(); if (synth.addEventListener) synth.addEventListener('voiceschanged', findVoice); }
+function say(text, done) {
+  if (!synth || !data.sound) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-TW'; u.rate = .85;
+  if (voice) u.voice = voice;
+  if (done) u.onend = done;
+  say.now = u;   // 留著參照，避免有些瀏覽器提早回收而不觸發 onend
+  synth.speak(u);
+}
+function beep(notes, type) {
+  if (!data.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    notes.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .11;
+      o.type = type || 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .25);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .26);
+    });
+  } catch (e) { /* 沒有音效也能玩 */ }
+}
+
+/* ---------- 換畫面 ---------- */
+let run = 0;   // 每換一題或離開就加一，舊的計時器看到號碼不同就不執行
+function later(fn, ms) { const r = run; setTimeout(() => { if (r === run) fn(); }, ms); }
+function go(id) {
+  run++;
+  if (synth) synth.cancel();
+  for (const s of ['home', 'play', 'result', 'book']) $(s).hidden = s !== id;
+  scrollTo(0, 0);
+  if (id === 'home') home();
+}
+function home() {
+  $('sound').textContent = data.sound ? '🔊' : '🔇';
+  $('sound').setAttribute('aria-label', data.sound ? '關閉聲音' : '打開聲音');
+  [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', i === data.level));
+  [...$('modes').children].forEach((b, i) => {
+    const s = data.best[MODES[i].key + '-' + data.level] || 0;
+    b.lastChild.textContent = '★'.repeat(s) + '☆'.repeat(3 - s);
+    b.lastChild.setAttribute('aria-label', s + ' 顆星');
+  });
+  const got = Object.values(data.best).filter(s => s === 3).length;
+  $('bookBtn').textContent = `📒 貼紙簿 ${got}／${MODES.length * LEVELS.length}`;
+}
+function book() {
+  $('pages').replaceChildren(...LEVELS.map((L, i) => {
+    const page = el('div', 'page'), grid = el('div', 'stk');
+    for (const m of MODES) {
+      const got = data.best[m.key + '-' + i] === 3, s = el('div', got ? 'got' : '');
+      s.append(el('b', '', got ? m.stickers[i] : '?'), m.name);
+      grid.append(s);
+    }
+    page.append(el('h2', '', L.name), grid);
+    return page;
+  }));
+  go('book');
+}
+
+/* ---------- 出題 ---------- */
+// 每種題目先列出這個程度所有的組合，再洗牌抽題，同一回合就不容易重複
+function pool(op, lv) {
+  const out = [];
+  const each = (a0, a1, b0, b1, ok) => {
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) if (ok(a, b)) out.push({ op, a, b });
+  };
+  if (op === 'count') each([1, 4, 10][lv], [5, 10, 20][lv], 0, 0, () => true);
+  if (op === 'add') {
+    if (lv === 0) each(1, 4, 1, 4, (a, b) => a + b <= 5);
+    if (lv === 1) each(1, 9, 1, 9, (a, b) => a + b >= 5 && a + b <= 10);
+    if (lv === 2) each(2, 9, 2, 9, (a, b) => a + b >= 8);          // 約三分之二要進位
+  }
+  if (op === 'sub') {
+    if (lv === 0) each(2, 5, 1, 4, (a, b) => b < a);
+    if (lv === 1) each(5, 10, 1, 10, (a, b) => b <= a);
+    if (lv === 2) each(11, 18, 2, 9, (a, b) => a - b <= 12);       // 大多要退位
+  }
+  // 湊一湊：a 是已經有的，b 是還差的（答案），合起來是 a + b
+  if (op === 'bond') {
+    if (lv === 0) each(1, 4, 1, 4, (a, b) => a + b >= 3 && a + b <= 5);
+    if (lv === 1) each(1, 9, 1, 9, (a, b) => a + b >= 6 && a + b <= 10);
+    if (lv === 2) each(3, 15, 2, 9, (a, b) => a + b === 10 || (a + b >= 11 && a + b <= 20));
+  }
+  return shuffle(out);
+}
+function take(op, lv, n) {
+  let out = [];
+  while (out.length < n) out = out.concat(pool(op, lv));
+  return out.slice(0, n);
+}
+function makeRound(mode, lv) {
+  const n = LEVELS[lv].n;
+  let qs;
+  if (mode === 'mix' || mode === 'story') {
+    const half = Math.ceil(n / 2);
+    qs = take('add', lv, half).concat(take('sub', lv, n - half));
+    if (mode === 'story') {
+      const st = { add: shuffle(STORIES.add), sub: shuffle(STORIES.sub) };
+      qs.forEach((q, i) => { [q.pic, q.story] = st[q.op][i % st[q.op].length]; });
+    }
+    qs = shuffle(qs);
+  } else qs = take(mode, lv, n);
+  // 湊十最重要：大班和小一至少有三題是湊 10
+  if (mode === 'bond' && lv > 0) {
+    const tens = pool('bond', lv).filter(q => q.a + q.b === 10).slice(0, 3);
+    qs = shuffle(tens.concat(qs.filter(q => q.a + q.b !== 10)).concat(pool('bond', lv).filter(q => q.a + q.b === 10 && !tens.some(t => t.a === q.a))).slice(0, n));
+  }
+  for (const q of qs) {
+    q.ans = q.op === 'count' ? q.a : q.op === 'add' ? q.a + q.b : q.op === 'sub' ? q.a - q.b : q.b;
+    // 圖：中班、大班用各種東西；小一用蛋（pic 留空）
+    if (!q.pic && lv < 2) q.pic = pick(THINGS);
+  }
+  return qs;
+}
+// 選項是包含答案的連續數字，由小到大排；混合題再放進「看錯符號」的答案
+function makeOpts(q, lv, mode) {
+  const n = LEVELS[lv].opts, low = q.ans === 0 ? 0 : 1;
+  const start = Math.max(low, q.ans - rnd(n));
+  const o = Array.from({ length: n }, (_, i) => start + i);
+  if (mode === 'mix') {
+    const trap = q.op === 'add' ? Math.abs(q.a - q.b) : q.a + q.b;
+    if (!o.includes(trap)) o[o[0] === q.ans ? n - 1 : 0] = trap;
+  }
+  return o.sort((x, y) => x - y);
+}
+
+/* ---------- 進行遊戲 ---------- */
+let S = null;
+function start(mode) {
+  S = { mode, lv: data.level, i: -1, qs: makeRound(mode, data.level), log: [] };
+  go('play');
+  next();
+}
+function next() {
+  run++;
+  if (++S.i >= S.qs.length) return finish();
+  const q = S.q = S.qs[S.i];
+  S.miss = 0; S.over = false; S.busy = false;
+  $('dots').replaceChildren(...S.qs.map((_, i) => el('i', i === S.i ? 'now' : i < S.i ? (S.log[i] ? 'ok' : 'no') : '')));
+
+  const fill = f => q.story.replace('{a}', f(q.a)).replace('{b}', f(q.b));
+  if (q.story) { $('ask').textContent = fill(String); S.voice = fill(cnUnit).replace(/ /g, ''); }
+  else if (q.op === 'count') { $('ask').textContent = '數一數，有幾個？'; S.voice = '數一數，有幾個？'; }
+  else if (q.op === 'add') { $('ask').textContent = '合起來是多少？'; S.voice = `${cn(q.a)}加${cn(q.b)}，等於多少？`; }
+  else if (q.op === 'sub') { $('ask').textContent = '拿走以後，剩下多少？'; S.voice = `${cn(q.a)}減${cn(q.b)}，等於多少？`; }
+  else { $('ask').textContent = `還差幾個，才會變成 ${q.a + q.b}？`; S.voice = `${cn(q.a)}，再加多少，才會變成${cn(q.a + q.b)}？`; }
+
+  drawEq(!q.story);
+  // 小一和大班的混合題先自己算，需要時再看圖
+  const hide = q.op !== 'count' && (S.lv === 2 || (S.lv === 1 && S.mode === 'mix'));
+  $('pics').replaceChildren();
+  $('help').hidden = !hide;
+  if (!hide) drawPics();
+
+  const opts = makeOpts(q, S.lv, S.mode);
+  $('opts').className = 'opts' + (opts.length === 3 ? ' three' : '');
+  $('opts').style.setProperty('--n', opts.length);
+  $('opts').replaceChildren(...opts.map(v => {
+    const b = el('button', 'opt', v);
+    b.onclick = () => answer(v, b);
+    return b;
+  }));
+  $('fb').textContent = '';
+  say(S.voice);
+}
+
+// 算式：故事題先不顯示，答對後才出現，讓故事和算式連起來
+function drawEq(on) {
+  const q = S.q, eq = $('eq');
+  eq.hidden = !on;
+  const t = (c, v) => el('b', c, v), s = v => el('span', '', v);
+  const parts = q.op === 'count' ? [t('q', '?')]
+    : q.op === 'bond' ? [t('a', q.a), s('+'), t('q', '?'), s('='), t('', q.a + q.b)]
+    : [t('a', q.a), s(q.op === 'add' ? '+' : '−'), t('b', q.b), s('='), t('q', '?')];
+  eq.replaceChildren(...parts);
+}
+
+// 畫圖：cells 是每一格的樣子，最多 10 格一盒
+function drawPics() {
+  const q = S.q, rep = (n, c) => Array(n).fill(c);
+  const groups = q.op === 'count' ? [rep(q.a, 'a')]
+    : q.op === 'sub' ? [rep(q.a - q.b, 'a').concat(rep(q.b, 'gone'))]
+    : q.op === 'bond' ? [rep(q.a, 'a done').concat(rep(q.b, 'empty'))]
+    : S.lv === 2 ? [rep(q.a, 'a').concat(rep(q.b, 'b'))]          // 小一：接著放進同一盒，看得到湊滿 10
+    : [rep(q.a, 'a'), rep(q.b, 'b')];
+  const trays = [];
+  for (const g of groups) for (let i = 0; i < g.length; i += 10) {
+    const part = g.slice(i, i + 10), tray = el('div', 'tray');
+    // 同一題有兩盒時寬度一致
+    tray.style.setProperty('--n', Math.min(5, g.length));
+    for (const c of part) {
+      const can = c === 'a' || c === 'b' || c === 'empty', cell = el(can ? 'button' : 'div', 'cell ' + c);
+      if (c !== 'empty') cell.append(q.pic ? el('span', '', q.pic) : el('span', 'egg'));
+      if (can) { cell.setAttribute('aria-label', '點一下數一數'); cell.onclick = () => tapCell(cell); }
+      tray.append(cell);
+    }
+    trays.push(tray);
+  }
+  $('pics').replaceChildren(...trays);
+  $('help').hidden = true;
+}
+const canCount = () => [...$('pics').querySelectorAll('button.cell')];
+const counted = () => $('pics').querySelectorAll('u').length;
+function clearCount() { $('pics').querySelectorAll('u').forEach(u => u.remove()); }
+function mark(cell) {
+  const n = counted() + 1;
+  cell.append(el('u', '', n));
+  beep([380 + n * 28]);
+  say(cn(n));
+}
+// 點圖可以一個一個數；全部數完後再點，就重新數
+function tapCell(cell) {
+  if (S.over || S.busy) return;
+  if (counted() === canCount().length) clearCount();
+  if (!cell.querySelector('u')) mark(cell);
+}
+// 連錯兩次：母雞帶著從頭數一遍
+function demo() {
+  S.busy = true;
+  clearCount();
+  const cells = canCount(), step = i => {
+    if (S.over) return;
+    if (i < cells.length) { mark(cells[i]); later(() => step(i + 1), 750); }
+    else S.busy = false;
+  };
+  step(0);
+}
+
+function answer(v, btn) {
+  if (S.over || btn.disabled) return;
+  const q = S.q;
+  if (v !== q.ans) {
+    S.miss++;
+    btn.disabled = true;
+    btn.classList.add('no');
+    beep([240, 190], 'sine');
+    if (!canCount().length) drawPics();
+    const again = S.miss > 1 && q.ans > 0;
+    $('fb').textContent = again ? '我們一起數！' : '再數數看！';
+    if (again) { if (!S.busy) { say('我們一起數'); S.busy = true; later(demo, 1300); } }
+    else say('再數數看');
+    return;
+  }
+  S.over = true;
+  S.log[S.i] = S.miss === 0;
+  btn.classList.add('ok');
+  $('dots').children[S.i].className = S.miss ? 'no' : 'ok';
+  beep([523, 659, 784]);
+  drawEq(true);
+  const box = $('eq').querySelector('.q');
+  box.textContent = q.ans; box.classList.add('ok');
+  const cheer = S.miss ? '答對了！' : pick(['好棒！', '答對了！', '真厲害！']);
+  $('fb').textContent = cheer;
+  const full = q.op === 'count' ? `有${cnUnit(q.ans)}個`
+    : q.op === 'sub' ? `${cn(q.a)}減${cn(q.b)}等於${cn(q.ans)}`
+    : `${cn(q.a)}加${cn(q.b)}等於${cn(q.a + q.b)}`;
+  // 念完算式再換題，至少停 1.8 秒讓孩子看清楚；沒有聲音或語音沒回應時用固定時間
+  const r = run, t0 = Date.now(), onward = () => { if (r === run) next(); };
+  const voiced = synth && data.sound;
+  later(() => say(cheer + full, () => { if (r === run) later(onward, Math.max(500, 1800 - (Date.now() - t0))); }), 350);
+  later(onward, voiced ? 5500 : 1800);
+}
+
+function finish() {
+  const right = S.log.filter(Boolean).length, n = S.qs.length;
+  const stars = right === n ? 3 : right >= n * .7 ? 2 : 1;
+  const id = S.mode + '-' + S.lv, isNew = stars === 3 && data.best[id] !== 3;
+  change(d => { d.best[id] = Math.max(d.best[id] || 0, stars); });
+  go('result');
+  $('rStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('rStars').setAttribute('aria-label', stars + ' 顆星');
+  const title = ['完成了！', '很棒喔！', '全部答對！'][stars - 1];
+  $('rTitle').textContent = title;
+  $('rText').textContent = `${n} 題裡，第一次就答對 ${right} 題`;
+  $('gift').hidden = !isNew;
+  $('giftPic').textContent = MODES.find(m => m.key === S.mode).stickers[S.lv];
+  beep([523, 659, 784, 1047]);
+  say(title + (isNew ? '得到新貼紙！' : ''));
+}
+
+/* ---------- 開始 ---------- */
+$('levels').append(...LEVELS.map((L, i) => {
+  const b = el('button', '', L.name);
+  b.append(el('small', '', L.note));
+  b.onclick = () => { data.level = i; change(() => {}); home(); say(L.name); };
+  return b;
+}));
+$('modes').append(...MODES.map(m => {
+  const b = el('button', 'mode');
+  b.style.setProperty('--c', `var(--${m.c})`);
+  b.style.setProperty('--d', `var(--${m.c}-deep)`);
+  const star = el('span');
+  star.setAttribute('role', 'img');
+  b.append(el('i', '', m.ico), el('b', '', m.name), el('small', '', m.note), star);
+  b.onclick = () => start(m.key);
+  return b;
+}));
+$('sound').onclick = () => {
+  data.sound = !data.sound; change(() => {}); home();
+  if (data.sound) say('聲音打開了'); else if (synth) synth.cancel();
+};
+$('bookBtn').onclick = book;
+$('again').onclick = () => { if (!S.over && !S.busy) say(S.voice); };
+$('help').onclick = drawPics;
+$('retry').onclick = () => start(S.mode);
+document.querySelectorAll('[data-home]').forEach(b => { b.onclick = () => go('home'); });
+go('home');
+})();
+</script>
+</body>
+</html>
